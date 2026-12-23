@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Red rose for you</title>
+<meta name="claude:search" content="An animated 3D red rose whose petals are written from the words I love you in 143 languages. It gathers from drifting light, opens as the view circles it, and the camera glides down until the words can be read; afterwards the viewer can drag to turn it and zoom in. Crimson petals and a green stem on a dark teal night. Also: love letter, digital flower, anniversary or Valentine greeting card.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Source+Serif+4:wght@600&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#020b10;overflow:hidden}
+body{color:#fff3ec;font:17px/1.4 "Instrument Serif",Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#title,#end{position:fixed;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none;transition:opacity .9s}
+#title{top:6.4vh;margin:0;font-weight:400;font-size:min(4.3vh,8.2vw);line-height:1.08;text-shadow:0 0 18px #ff4a3a6b;letter-spacing:-.01em}
+#title small{display:block;font:700 max(13px,.4em)/1 system-ui,sans-serif;letter-spacing:.24em;text-indent:.24em;color:#ff9dc0;margin-bottom:.7em}
+#title em{display:block;font-size:1.4em;line-height:1.15;color:#ff8d7a;text-shadow:0 0 26px #ff2e2eb0}
+#end{bottom:max(4.5vh,20px);opacity:0}
+#phrase{font-size:min(5.4vh,10vw);line-height:1.3;min-height:1.3em;color:#ffe2d6;text-shadow:0 0 24px #ff2e2e99;transition:opacity .4s}
+#lang{color:#d8aa9c;transition:opacity .4s}
+button{font:600 15px/1 system-ui,sans-serif;color:#ffeee6;background:#3a0b10cc;border:1px solid #ff9a8555;border-radius:22px;height:44px;padding:0 20px;cursor:pointer}
+button:hover{background:#64141c}
+button:focus-visible{outline:2px solid #ff8d7a;outline-offset:3px}
+#again{margin-top:14px}
+#end.on{opacity:1}#end.on #again{pointer-events:auto}
+#sound{position:fixed;right:16px;bottom:16px;width:44px;padding:0;display:grid;place-items:center;opacity:.75}
+#sound svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#sound[aria-pressed=false] .w,#sound[aria-pressed=true] .x{display:none}
+@media(min-aspect-ratio:11/10){#end{left:auto;right:3vw;width:30vw;bottom:auto;top:58%}#phrase{font-size:min(6vh,3.4vw)}}
+.off{opacity:0!important;visibility:hidden}
+#fail{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:24px;font-size:22px}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A glowing red rose whose petals are made of the words I love you in 143 languages"></canvas>
+<h1 id="title">There are 143 ways to tell you. <em>So I grew them all.</em></h1>
+<div id="end"><div id="phrase" dir="auto">I love you</div><div id="lang">English</div><button id="again" type="button" tabindex="-1">Watch again</button></div>
+<button id="sound" type="button" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="w" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+<p id="fail">This rose needs WebGL 2 to bloom.<br>Please open it in an up-to-date browser.</p>
+
+<script>
+/* 143 languages: name|phrase */
+const LANGS = `English|I love you
+French|Je t’aime
+Spanish|Te amo
+Portuguese|Eu te amo
+Italian|Ti amo
+German|Ich liebe dich
+Dutch|Ik hou van jou
+Afrikaans|Ek het jou lief
+Danish|Jeg elsker dig
+Norwegian|Jeg elsker deg
+Swedish|Jag älskar dig
+Icelandic|Ég elska þig
+Faroese|Eg elski teg
+Finnish|Minä rakastan sinua
+Estonian|Ma armastan sind
+Latvian|Es tevi mīlu
+Lithuanian|Aš tave myliu
+Polish|Kocham cię
+Czech|Miluji tě
+Slovak|Ľúbim ťa
+Slovenian|Ljubim te
+Croatian|Volim te
+Serbian|Волим те
+Macedonian|Те сакам
+Bulgarian|Обичам те
+Russian|Я тебя люблю
+Ukrainian|Я тебе кохаю
+Belarusian|Я цябе кахаю
+Hungarian|Szeretlek
+Romanian|Te iubesc
+Albanian|Të dua
+Greek|Σε αγαπώ
+Turkish|Seni seviyorum
+Azerbaijani|Mən səni sevirəm
+Kazakh|Мен сені сүйемін
+Kyrgyz|Мен сени сүйөм
+Uzbek|Men seni sevaman
+Turkmen|Men seni söýýärin
+Tatar|Мин сине яратам
+Bashkir|Мин һине яратам
+Chuvash|Эпӗ сана юрататӑп
+Yakut|Мин эйигин таптыыбын
+Mongolian|Би чамд хайртай
+Tajik|Ман туро дӯст медорам
+Persian|دوستت دارم
+Arabic|أحبك
+Hebrew|אני אוהב אותך
+Yiddish|איך האָב דיך ליב
+Urdu|مجھے تم سے پیار ہے
+Pashto|زه له تا سره مینه لرم
+Kurdish|Ez ji te hez dikim
+Hindi|मुझे तुमसे प्यार है
+Marathi|माझं तुझ्यावर प्रेम आहे
+Nepali|म तिमीलाई माया गर्छु
+Gujarati|હું તને પ્રેમ કરું છું
+Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ
+Bengali|আমি তোমাকে ভালোবাসি
+Assamese|মই তোমাক ভাল পাওঁ
+Odia|ମୁଁ ତୁମକୁ ଭଲ ପାଏ
+Tamil|நான் உன்னை காதலிக்கிறேன்
+Telugu|నేను నిన్ను ప్రేమిస్తున్నాను
+Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ
+Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു
+Sinhala|මම ඔයාට ආදරෙයි
+Thai|ฉันรักเธอ
+Lao|ຂ້ອຍຮັກເຈົ້າ
+Khmer|ខ្ញុំស្រឡាញ់អ្នក
+Burmese|ငါမင်းကိုချစ်တယ်
+Vietnamese|Anh yêu em
+Mandarin Chinese|我爱你
+Cantonese|我愛你
+Japanese|愛してる
+Korean|사랑해
+Indonesian|Aku cinta kamu
+Malay|Saya sayang kamu
+Javanese|Aku tresna kowe
+Sundanese|Abdi bogoh ka anjeun
+Tagalog|Mahal kita
+Cebuano|Gihigugma tika
+Ilocano|Ay-ayaten ka
+Hiligaynon|Palangga ta ka
+Kapampangan|Kaluguran daka
+Pangasinan|Inaro taka
+Hawaiian|Aloha wau iā ʻoe
+Māori|Aroha ahau ki a koe
+Samoan|Ou te alofa ia te oe
+Tongan|ʻOku ou ʻofa ʻiate koe
+Fijian|Au domoni iko
+Malagasy|Tiako ianao
+Swahili|Nakupenda
+Zulu|Ngiyakuthanda
+Xhosa|Ndiyakuthanda
+Swati|Ngiyakutsandza
+Sesotho|Kea u rata
+Setswana|Ke a go rata
+Tsonga|Ndza ku rhandza
+Shona|Ndinokuda
+Chichewa|Ndimakukonda
+Bemba|Nalikutemwa
+Kinyarwanda|Ndagukunda
+Luganda|Nkwagala
+Lingala|Nalingi yo
+Yoruba|Mo nífẹ̀ẹ́ rẹ
+Igbo|A hụrụ m gị n’anya
+Hausa|Ina son ki
+Twi|Me dɔ wo
+Ewe|Me lɔ̃ wò
+Wolof|Dama la bëgg
+Somali|Waan ku jeclahay
+Amharic|አፈቅርሃለሁ
+Oromo|Sin jaalladha
+Irish|Mo ghrá thú
+Scottish Gaelic|Tha gaol agam ort
+Welsh|Dw i’n dy garu di
+Breton|Da garout a ran
+Cornish|My a’th kar
+Manx|Ta graih aym ort
+Basque|Maite zaitut
+Catalan|T’estimo
+Galician|Quérote
+Occitan|T’aimi
+Neapolitan|Te voglio bene
+Maltese|Inħobbok
+Luxembourgish|Ech hunn dech gär
+West Frisian|Ik hâld fan dy
+Romansh|Jau t’am
+Esperanto|Mi amas vin
+Latin|Ego te amo
+Haitian Creole|Mwen renmen ou
+Papiamento|Mi ta stimabo
+Tok Pisin|Mi lavim yu
+Jamaican Patois|Mi luv yuh
+Georgian|მიყვარხარ
+Armenian|Ես քեզ սիրում եմ
+Quechua|Munakuyki
+Guaraní|Rohayhu
+Nahuatl|Nimitztlazohtla
+Cherokee|ᎬᎨᏳᎢ
+Inuktitut|ᓇᒡᓕᒋᕙᒋᑦ
+Navajo|Ayóó ánííníshní
+Ojibwe|Gizaagi’in
+Northern Sámi|Mun ráhkistan du
+Uyghur|مەن سېنى سۆيىمەن`.split('\n').map(l => l.split('|'));
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c');
+const gl = cv.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
+const small = Math.min(screen.width, screen.height) < 700;
+let seedN = 7;
+const rnd = () => (seedN = (seedN * 16807) % 2147483647) / 2147483647;
+const mix = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/* ---------- shape shared by petals and glitter ---------- */
+const TILE = 1.9, ROWS = 32, HERO_ROW = 14;
+const PETAL = `
+uniform float uOpen,uTime;
+float lenOpen(float t){return mix(.55,1.65,t);}
+float widOpen(float t){return mix(.36,1.14,t);}
+float outline(float v){return mix(.22,1.,smoothstep(0.,.62,v));}
+vec3 petal(vec2 q,vec3 P){
+  float u=q.x,v=q.y,t=P.y,o=smoothstep(0.,1.,uOpen*1.35-(1.-t)*.35);
+  float L=mix(mix(1.5,1.42,t)+.12*sin(P.z*90.),lenOpen(t),o),W=mix(mix(.4,.66,t),widOpen(t),o);
+  float a=mix(mix(.5,1.08,t),mix(.3,1.42,pow(t,.6)),o);
+  float k=mix(mix(-.42,-.72,t),mix(-.2,1.58,pow(t,.7)),o)-a; if(abs(k)<.002)k=.002;
+  float vv=v*(1.-.26*pow(abs(u),3.2)+.05*(1.-u*u)-.05*exp(-u*u*22.)*o)*(.92+.12*o*sin(P.z*57.));
+  float ph=a+k*vv,r=.02+.05*t+L*(cos(a)-cos(ph))/k,h=L*(sin(ph)-sin(a))/k-.14*t*o;
+  float s=u*W*outline(v),R=max(r,.11)*mix(1.,1.22,o),g=clamp(s/R,-2.7,2.7);
+  float tip=smoothstep(.68,1.,v);
+  float d=mix(.17,.08,o)*u*u*W*v-.11*o*tip*tip*(.3+t)+.018*o*v*v*sin(u*4.+P.z*30.);
+  d+=(1.-o)*tip*-.05*(1.+sin(P.z*70.));
+  d+=.008*v*v*sin(uTime*1.3+P.z*20.+u*2.);
+  float rr=r-R*(1.-cos(g))-d*cos(ph);
+  vec3 A=vec3(sin(P.x),0.,cos(P.x)),T=vec3(cos(P.x),0.,-sin(P.x));
+  return A*rr+T*R*sin(g)+vec3(0.,h+d*sin(ph),0.);
+}`;
+/* the same surface on the CPU, fully open, on the centre line: tells the camera where a word sits */
+function heroPoint(v, t) {
+  const L = mix(.55, 1.65, t), a = mix(.3, 1.42, t ** .6), k = mix(-.2, 1.58, t ** .7) - a, ph = a + k * v * .966, d = -.11 * sst(.68, 1, v) ** 2 * (.3 + t);
+  return [0, L * (Math.sin(ph) - Math.sin(a)) / k - .14 * t + d * Math.sin(ph), .02 + .05 * t + L * (Math.cos(a) - Math.cos(ph)) / k - d * Math.cos(ph)];
+}
+
+const HEAD = '#version 300 es\nprecision highp float;\n';
+const NOISE = `float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}`;
+const QUAD = HEAD + 'out vec2 q;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);q=p;gl_Position=vec4(p*2.-1.,.9999,1.);}';
+
+const SRC = {
+  petals: [HEAD + PETAL + `
+layout(location=0)in vec2 q;layout(location=1)in vec3 P;layout(location=2)in vec2 off;
+uniform mat4 uVP;out vec3 vN,vW;out vec2 vT;out vec4 vD;
+void main(){
+  vec3 p=petal(q,P);float e=.012;
+  vec3 du=petal(q+vec2(e,0),P)-petal(q-vec2(e,0),P),dv=petal(q+vec2(0,e),P)-petal(q-vec2(0,e),P);
+  vN=normalize(cross(dv,du)+1e-7);vW=p;
+  float w=widOpen(P.y)*outline(q.y),L=lenOpen(P.y);
+  vT=vec2(q.x*w,q.y*L)/${TILE.toFixed(1)};
+  vD=vec4(min((1.-q.y)*L,(1.-abs(q.x))*w),q.y,P.y,P.z);
+  vT=vec2(vT.x+off.x,vT.y);vOff=off.y;
+  gl_Position=uVP*vec4(p,1);
+}`.replace('out vec4 vD;', 'out vec4 vD;flat out float vOff;'), HEAD + NOISE + `
+in vec3 vN,vW;in vec2 vT;in vec4 vD;flat in float vOff;out vec4 o;
+uniform sampler2D uTex;uniform vec3 uEye;uniform float uForm,uRes,uTime,uClose;
+void main(){
+  if(hash(floor(vT*420.)+vD.w)>uForm)discard;
+  vec3 V=normalize(uEye-vW),N=normalize(vN);float side=dot(N,V);bool top=side>0.;
+  vec2 fw=fwidth(vT)*uRes;float px=mix(min(fw.x,fw.y),max(fw.x,fw.y),.35);
+  float near=mix(1.-smoothstep(1.6,7.5,px),1.,uClose*.9);
+  vec2 g=texture(uTex,vec2(vT.x,top?vT.y+vOff:vOff-vT.y)).rg;
+  float ink=g.r,tone=g.g;
+  float rim=1.-smoothstep(.0,.075,vD.x),line=1.-smoothstep(.006,.03,vD.x);
+  float hx=clamp(.5+vW.x*.3+vW.y*.12,0.,1.);
+  vec3 deep=mix(vec3(.36,.0,.035),vec3(.46,.025,.015),hx),hot=mix(vec3(.93,.05,.11),vec3(1.,.15,.07),hx);
+  float lit=.42+.75*abs(dot(top?N:-N,normalize(vec3(-.45,.75,.6))));
+  float ao=top?mix(mix(.3,.2,1.-near),1.,smoothstep(.05,mix(1.02,.8,near),vD.y)):mix(.6,1.,vD.y);
+  float fres=pow(1.-abs(side),2.5);
+  float glit=.75+.5*hash(floor(vT*300.)+floor(uTime*3.+vD.w*9.)*.01);
+  vec3 word=mix(hot,vec3(1.,.90,.84),max(rim*.9,smoothstep(.72,.95,tone)*.65));
+  bool hero=tone>.955;
+  if(hero)word=mix(word,vec3(1.,.84,.45),near);
+  float amp=mix(1.15,mix(.42,1.05,tone)+rim*.45+(hero?.3:0.),near);
+  float soft=mix(ink,.28,.2);vec3 far=deep*.5+hot*1.12*soft*glit;
+  vec3 col=mix(far*lit,vec3(.014,.003,.004)+deep*.05,near)*ao;
+  col+=word*ink*amp*mix(.26*lit*ao,mix(.55,1.,ao),near);
+  col+=vec3(1.,.44,.36)*line*mix(1.,.0,near)*(.6+.6*ink)*(.55+.6*glit*.7);
+  col+=hot*fres*.35*(1.-near)*ao;
+  o=vec4(col,1);
+}`],
+  green: [HEAD + `
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 t;
+uniform mat4 uVP;uniform float uOpen;out vec3 vN,vW,vT;void main(){vN=n;vW=p-vec3(0,.17*uOpen,0);vT=t;gl_Position=uVP*vec4(vW,1);}`, HEAD + NOISE + `
+in vec3 vN,vW,vT;out vec4 o;uniform sampler2D uTex;uniform vec3 uEye;uniform float uForm,uTime;
+void main(){
+  if(hash(floor(vT.xy*300.))>uForm)discard;
+  float ink=texture(uTex,vT.xy*1.6).r,gl=hash(floor(vT.xy*170.));
+  float lit=.45+.65*abs(dot(normalize(vN),normalize(vec3(-.45,.75,.6))));
+  float rim=1.-smoothstep(.0,.03,vT.z);
+  vec3 c=vec3(.05,.17,.05)*lit+vec3(.36,.72,.26)*lit*(ink*.8+gl*gl*.42)+vec3(.70,.95,.52)*rim*.75;
+  o=vec4(c,1);
+}`],
+  points: [HEAD + PETAL + `
+layout(location=0)in vec4 A;layout(location=1)in vec4 B;
+uniform mat4 uVP;uniform vec3 uEye;uniform int uKind;uniform float uH,uForm,uFade;out vec4 vC;out float vS;
+float h1(float n){return fract(sin(n*91.7)*43758.5);}
+void main(){
+  vec3 p;float z=.012,r=B.w;vS=0.;vC=vec4(1);
+  vec3 dir=normalize(vec3(h1(r),h1(r+3.1),h1(r+7.7))-.5);
+  if(uKind<2){
+    float f=1.-smoothstep(0.,1.,uForm*1.5-h1(r+1.7)*.5);
+    if(uKind==0){p=petal(A.xy,B.xyz);vC.rgb=mix(vec3(1.,.12,.12),vec3(1.,.72,.60),pow(h1(r+5.),4.)+.6*smoothstep(.93,1.,A.y));}
+    else{p=A.xyz-vec3(0,.17*uOpen,0);vC.rgb=mix(vec3(.36,.72,.26),vec3(.86,1.,.72),pow(h1(r+5.),4.));}
+    p+=dir*f*f*(.15+.75*h1(r+9.))+vec3(sin(p.y*3.+uTime),0,cos(p.y*3.+uTime))*f*.25;
+    float tw=pow(.5+.5*sin(uTime*(1.5+3.*h1(r+2.))+r*50.),6.);
+    vC.a=mix(.1+.75*tw,.5,smoothstep(0.,.5,f))*uFade;z=(.009+.014*h1(r+4.)*(.4+tw))*(uKind==1?.7:1.)+f*.012;
+  }else if(uKind==2){
+    float head=fract(uTime*.085+B.x)*1.55,lag=A.x*A.x*.5,s=head-lag;
+    float ang=s*13.5+B.x*6.283,sp=.03+lag*.45;
+    p=vec3(cos(ang)*1.55,mix(-2.8,2.3,s),sin(ang)*1.55)+A.yzw*sp;
+    vC.rgb=mix(vec3(1.,.74,.42),vec3(1.,.36,.26),h1(r+2.));
+    vC.a=step(0.,s)*(1.-smoothstep(.85,1.05,s))*pow(1.-lag*2.,1.5)*uFade*(.35+.65*h1(r+floor(uTime*8.)));
+    z=.008+.014*h1(r);
+  }else{
+    p=A.xyz;float tw=.5+.5*sin(uTime*(.6+1.8*h1(r))+r*60.);
+    vS=step(.2,A.w);z=vS>.5?A.w*(.5+.6*tw):A.w;
+    vC.rgb=mix(vec3(.8,.86,1.),mix(vec3(1.,.8,.92),vec3(1.,.95,.78),step(.5,h1(r+2.))),h1(r+1.));
+    vC.a=(vS>.5?.35+.65*tw:.25+.5*tw)*uFade;
+  }
+  if(uKind<2)p+=normalize(uEye-p)*.02;gl_Position=uVP*vec4(p,1);
+  gl_PointSize=clamp(z*uH/gl_Position.w,uKind==3?1.5:1.3,vS>.5?uH*.0085:uH*.0035);
+}`, HEAD + `
+in vec4 vC;in float vS;out vec4 o;void main(){
+  vec2 p=gl_PointCoord*2.-1.;float a;
+  if(vS>.5){vec2 b=abs(p);float k=pow(b.x,.5)+pow(b.y,.5);a=smoothstep(1.,.72,k)+.25*exp(-dot(p,p)*9.);}
+  else a=exp(-dot(p,p)*3.5)-.03;
+  o=vec4(vC.rgb*max(a,0.)*vC.a,1);
+}`],
+  sky: [QUAD, HEAD + NOISE + `
+in vec2 q;out vec4 o;uniform float uTime,uAsp;uniform vec2 uLook;void main(){
+  vec2 p=(q-.5)*vec2(uAsp,1.)+uLook*.12;
+  vec2 r=vec2(p.x*.92+p.y*.38,p.y*.92-p.x*.38);
+  float n=ns(vec2(r.x*5.,r.y*1.3)+uTime*.012)*.6+ns(vec2(r.x*13.,r.y*2.6)+4.)*.28+ns(r*30.)*.06;
+  float d=length((q-.5)*vec2(uAsp,.75));
+  vec3 c=mix(vec3(.004,.022,.028),vec3(.004,.012,.030),q.y);
+  c+=vec3(.010,.085,.095)*smoothstep(.42,.85,n)*smoothstep(1.1,.1,d);
+  c+=vec3(.006,.035,.055)*smoothstep(.75,.0,d);
+  o=vec4(c,1);
+}`],
+  down: [QUAD, HEAD + `in vec2 q;out vec4 o;uniform sampler2D uTex;uniform vec2 uPx;uniform float uCut;void main(){
+  vec3 c=vec3(0);for(int i=0;i<4;i++){vec2 d=vec2(i&1,i>>1)*2.-1.;c+=texture(uTex,q+d*uPx).rgb;}c*=.25;
+  o=vec4(c*mix(1.,smoothstep(.16,.8,max(c.r,max(c.g,c.b))),uCut),1);}`],
+  up: [QUAD, HEAD + `in vec2 q;out vec4 o;uniform sampler2D uTex;uniform vec2 uPx;uniform float uAmt;void main(){
+  vec3 c=texture(uTex,q).rgb*4.;for(int i=0;i<4;i++){vec2 d=vec2(i&1,i>>1)*2.-1.;c+=texture(uTex,q+d*uPx).rgb*2.;}
+  c+=texture(uTex,q+vec2(uPx.x*2.,0)).rgb+texture(uTex,q-vec2(uPx.x*2.,0)).rgb+texture(uTex,q+vec2(0,uPx.y*2.)).rgb+texture(uTex,q-vec2(0,uPx.y*2.)).rgb;
+  o=vec4(c/16.*uAmt,1);}`],
+  final: [QUAD, HEAD + NOISE + `in vec2 q;out vec4 o;uniform sampler2D uTex,uGlow;uniform float uAmt,uTime;void main(){
+  vec3 c=texture(uTex,q).rgb+texture(uGlow,q).rgb*uAmt;
+  c=c/(1.+max(max(c.r,max(c.g,c.b))-.85,0.)*.6);
+  c*=1.-.45*pow(length(q-.5)*1.25,3.);
+  o=vec4(c+(hash(q*913.+fract(uTime))-.5)*.018,1);}`]
+};
+
+function program([vs, fs]) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; }
+  return {p, use(v) {
+    gl.useProgram(p);
+    for (const k in v) { if (!u[k]) continue; const [l, t] = u[k], x = v[k];
+      if (t === gl.FLOAT) gl.uniform1f(l, x); else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, x);
+      else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, x); else if (t === gl.FLOAT_MAT4) gl.uniformMatrix4fv(l, false, x);
+      else gl.uniform1i(l, x); }
+  }};
+}
+function vao(bufs, index) {
+  const a = gl.createVertexArray(); gl.bindVertexArray(a);
+  for (const [loc, size, data, div] of bufs) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); if (div) gl.vertexAttribDivisor(loc, div);
+  }
+  if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW); }
+  gl.bindVertexArray(null); return a;
+}
+const gridIndex = (nu, nv, base = 0, out = []) => {
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + nu + 1; out.push(a, a + 1, b, b, a + 1, b + 1); }
+  return out;
+};
+
+/* ---------- the words, drawn row by row into a two-channel texture: ink + tone ---------- */
+function wordTexture() {
+  const N = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), H = N / ROWS, data = new Uint8Array(N * N * 2);
+  const c = document.createElement('canvas'); c.width = N; c.height = H;
+  const x = c.getContext('2d', {willReadFrequently: true}), font = s => x.font = `600 ${H * s}px "Source Serif 4","Noto Serif",Georgia,"Times New Roman",serif`;
+  x.textBaseline = 'alphabetic';
+  let bag = [];
+  const next = () => { if (!bag.length) bag = LANGS.map(l => l[1]).sort(() => rnd() - .5); return bag.pop(); };
+  const put = (w, l, width, tone) => {
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgb(0,${tone},0)`; x.fillRect(l - H * .12, 0, width + H * .24, H);
+    x.globalCompositeOperation = 'lighter'; x.fillStyle = '#f00'; x.fillText(w, l, H * .7);
+  };
+  for (let r = 0; r < ROWS; r++) {
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, N, H);
+    const gap = H * .42, spans = [];
+    if (r === HERO_ROW) {
+      font(.66); const w = x.measureText('I love you').width, l = N / 2 - w / 2;
+      put('I love you', l, w, 255); spans.push([l + w + gap, N + l - gap]);
+    } else spans.push([0, N - gap]);
+    for (const [from, to] of spans) {
+      const row = []; let used = 0;
+      for (let k = 0; k < 40; k++) {
+        const s = .5 + rnd() * .16, w = next(); font(s); const m = x.measureText(w).width;
+        if (used + m > to - from) { bag.push(w); break; }
+        row.push([w, s, m]); used += m + gap;
+      }
+      const extra = (to - from - used + gap) / row.length; let at = from + extra * rnd();
+      for (const [w, s, m] of row) {
+        font(s); const tone = 20 + rnd() * 205;
+        put(w, at % N, m, tone); if (at % N + m > N) put(w, at % N - N, m, tone);
+        at += m + gap + extra;
+      }
+    }
+    const d = x.getImageData(0, 0, N, H).data, o = r * H * N * 2;
+    for (let i = 0, j = o; i < d.length; i += 4) { data[j++] = d[i]; data[j++] = d[i + 1]; }
+  }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, data); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  return [t, N];
+}
+
+/* ---------- geometry ---------- */
+const NP = 38, HERO = 24, tOf = i => Math.pow(i / (NP - 1), .82), petals = [], heroV = 1 - 3.5 / ROWS * TILE / mix(.55, 1.65, tOf(HERO));
+for (let i = 0; i < NP; i++) {
+  const t = tOf(i), hero = i === HERO, L = mix(.55, 1.65, t);
+  petals.push({th: (i - HERO) * 2.39996, t, sd: hero ? .3307 : rnd(), ox: hero ? .5 : rnd(),
+    oy: hero ? (HERO_ROW + .5) / ROWS - heroV * L / TILE : Math.floor(rnd() * ROWS) / ROWS - L / TILE});
+}
+function buildGreen() {
+  const P = [], N = [], T = [], I = [], pts = [];
+  const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const surf = (f, nu, nv, tex, dots) => {
+    const base = P.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, e = .01;
+      P.push(...f(u, v)); N.push(...cross(sub(f(u + e, v), f(u - e, v)), sub(f(u, v + e), f(u, v - e)))); T.push(...tex(u, v));
+    }
+    gridIndex(nu, nv, base, I);
+    for (let k = 0; k < dots; k++) pts.push(...f(rnd(), rnd()), 0);
+  };
+  const stem = s => [.16 * Math.sin(s * 3.6) * (1 - s * .4) + .3 * s * s - .06 * s, -3.15 * s, .12 * Math.sin(s * 4)];
+  surf((u, v) => { const c = stem(v), r = mix(.054, .02, v) * (1 + .5 * sst(.06, 0, v)), a = u * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r]; },
+    10, 60, (u, v) => [u * .15, v * 1.3, .05], small ? 2500 : 4500);
+  const leaf = (at, az, up, len, wid, droop, dots) => {
+    const o = stem(at), ca = Math.cos(az), sa = Math.sin(az);
+    surf((u, v) => {
+      const s = (u * 2 - 1), w = wid * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), .8))), .8) * s;
+      const x = len * v * Math.cos(up), y = len * (v * Math.sin(up) - droop * v * v) + Math.abs(w) * .3;
+      return [o[0] + ca * x - sa * w, o[1] + y + w * .75, o[2] + sa * x + ca * w * .75];
+    }, 14, 26, (u, v) => { const w = wid * Math.sin(Math.PI * Math.pow(v, .8)); return [(u - .5) * w * .8 + at, v * len * .42 + at, (1 - Math.abs(u * 2 - 1)) * w]; }, dots);
+  };
+  const D = small ? 1600 : 3200;
+  leaf(.3, .25, .7, 1.45, .36, .3, D); leaf(.53, 2.75, .68, 1.25, .33, .3, D); leaf(.74, .1, 1.0, .85, .13, .3, D / 2);
+  for (let i = 0; i < 6; i++) {
+    const az = i * 1.047 + .3, l = .62 + .12 * rnd();
+    surf((u, v) => { const w = .055 * Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), .55)) * (u * 2 - 1), r = .03 + l * v, y = -.02 + .3 * v - .5 * v * v * l;
+      return [Math.cos(az) * r - Math.sin(az) * w, y, Math.sin(az) * r + Math.cos(az) * w]; }, 4, 14, (u, v) => [u * .1, v * .3 + i, .012], small ? 150 : 300);
+  }
+  return {P, N, T, I, pts};
+}
+
+/* ---------- camera path: time, azimuth, elevation, distance, target ---------- */
+const W0 = heroPoint(heroV, tOf(HERO));
+const KEYS = [
+  [0, -4.6, 30, 12.4, .0, -.7, 0], [3.4, -3.5, 22, 11.4, .0, -.5, 0], [6, -2.2, 16, 9.6, 0, -.1, 0], [8.4, -.9, 26, 9.2, 0, .2, 0],
+  [10.8, 0, 58, 10.6, 0, .2, .05], [12.6, .06, 68, 8.6, 0, .2, .2], [14.4, .06, 76, 5.6, 0, .15, .55], [16.6, .03, 81, 2.6, 0, W0[1], W0[2]],
+  [19, 0, 82, 1.95, -.02, W0[1], W0[2] + .1], [23.2, -.03, 82, 1.65, .02, W0[1], W0[2] + .08], [25, .12, 56, 4.2, 0, .05, .7],
+  [27, .3, 28, 8.8, 0, -.3, .1], [29, .35, 24, 10.6, 0, -.62, 0]].map(k => (k = [...k], k[3] = Math.log(k[3]), k));
+const END = 29;
+const SL = KEYS.map((k, i) => k.map((_, c) => {
+  if (!i || i === KEYS.length - 1) return 0;
+  const a = (k[c] - KEYS[i - 1][c]) / (k[0] - KEYS[i - 1][0]), b = (KEYS[i + 1][c] - k[c]) / (KEYS[i + 1][0] - k[0]);
+  return a * b > 0 ? 2 * a * b / (a + b) : 0;
+}));
+function path(t) {
+  t = clamp(t, 0, END); let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const A = KEYS[i], B = KEYS[i + 1], h = B[0] - A[0], x = (t - A[0]) / h, x2 = x * x, x3 = x2 * x;
+  return A.map((a, c) => (2 * x3 - 3 * x2 + 1) * a + (x3 - 2 * x2 + x) * h * SL[i][c] + (3 * x2 - 2 * x3) * B[c] + (x3 - x2) * h * SL[i + 1][c]);
+}
+function viewProj(eye, at, asp) {
+  const n = v => { const l = Math.hypot(...v); return v.map(a => a / l); }, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const z = n(eye.map((e, i) => e - at[i])), x = n(X([0, 1, 0], z)), y = X(z, x), tan = .3153 * Math.max(1, .5625 / asp), f = 1 / tan, a = .05, b = 60;
+  const V = [[...x, -dot(x, eye)], [...y, -dot(y, eye)], [...z, -dot(z, eye)]], m = [];
+  for (let c = 0; c < 4; c++) m.push(V[0][c] * f / asp, V[1][c] * f, V[2][c] * (a + b) / (a - b) + (c === 3 ? 2 * a * b / (a - b) : 0), -V[2][c]);
+  return [m, f];
+}
+
+/* ---------- soundtrack: a slow generated pad, only after a tap ---------- */
+let ac, master;
+function sound(on) {
+  if (on && !ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0;
+    const lp = ac.createBiquadFilter(), dl = ac.createDelay(1), fb = ac.createGain(); lp.frequency.value = 1100; dl.delayTime.value = .46; fb.gain.value = .42;
+    lp.connect(master); lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(master); master.connect(ac.destination);
+    const note = (f, at, len, vol, type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; o.detune.value = rnd() * 10 - 5;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + len * .3); g.gain.linearRampToValueAtTime(0, at + len); o.connect(g); g.connect(lp); o.start(at); o.stop(at + len); };
+    const chords = [[45, 60, 64, 71], [41, 57, 64, 67], [48, 60, 67, 74], [43, 59, 62, 69]], hz = m => 440 * 2 ** ((m - 69) / 12);
+    let bar = 0, at = ac.currentTime + .05;
+    const fill = () => { while (at < ac.currentTime + 12) { const c = chords[bar++ % 4];
+      c.forEach((m, i) => note(hz(m), at, 8, i ? .055 : .13, i ? 'triangle' : 'sine'));
+      for (let k = 0; k < 6; k++) { const s = at + k; [0, .28].forEach((d, j) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(78, s + d); o.frequency.exponentialRampToValueAtTime(38, s + d + .16);
+        g.gain.setValueAtTime(j ? .16 : .26, s + d); g.gain.exponentialRampToValueAtTime(.001, s + d + .24); o.connect(g); g.connect(master); o.start(s + d); o.stop(s + d + .26); }); }
+      for (let k = 0; k < 6; k++) note(hz(c[1 + (k * 2 + bar) % 3] + 12), at + k + .5, 1.6, .035, 'sine');
+      at += 6; } };
+    fill(); setInterval(fill, 3000);
+  }
+  if (ac) { if (on) ac.resume(); master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .4); }
+}
+$('sound').onclick = e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); sound(on); };
+document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+
+/* ---------- run ---------- */
+async function start() {
+  if (!gl) throw Error('no webgl2');
+  const words = LANGS.map(l => l[1]).join(' ');
+  await Promise.race([document.fonts.load('600 80px "Source Serif 4"', words).catch(() => 0), new Promise(r => setTimeout(r, 2500))]);
+  const PR = {}; for (const k in SRC) PR[k] = program(SRC[k]);
+  const [tex, texN] = wordTexture(), empty = gl.createVertexArray();
+  const nu = small ? 40 : 60, nv = small ? 24 : 32, grid = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) grid.push(i / nu * 2 - 1, j / nv);
+  const gi = gridIndex(nu, nv), pv = vao([[0, 2, grid], [1, 3, petals.flatMap(p => [p.th, p.t, p.sd]), 1], [2, 2, petals.flatMap(p => [p.ox, p.oy]), 1]], gi);
+  const G = buildGreen(), gv = vao([[0, 3, G.P], [1, 3, G.N], [2, 3, G.T]], G.I);
+  const cloud = (n, f) => { const A = [], B = []; for (let i = 0; i < n; i++) { const [a, b] = f(i); A.push(...a); B.push(...b); } return [vao([[0, 4, A], [1, 4, B]]), n]; };
+  const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
+  const dust = cloud(small ? 32000 : 64000, () => { const p = petals[Math.floor(Math.pow(rnd(), .7) * NP)], e = rnd() < .22; return [[rnd() * 2 - 1, e ? .97 + rnd() * .03 : Math.sqrt(rnd()), 0, 0], [p.th, p.t, p.sd, rnd() * 100]]; });
+  const gdust = cloud(G.pts.length / 4, i => [G.pts.slice(i * 4, i * 4 + 4), [0, 0, 0, rnd() * 100]]);
+  const swirl = cloud(small ? 2600 : 4200, i => [[rnd(), gauss(), gauss(), gauss()], [i % 2 * .5, 0, 0, rnd() * 100]]);
+  const stars = cloud(1100, i => { const big = i < 170, z = rnd() * 2 - 1, a = rnd() * 6.283, r = big ? 4.2 + rnd() * 9 : 9 + rnd() * 16, s = Math.sqrt(1 - z * z); return [[Math.cos(a) * s * r, z * r, Math.sin(a) * s * r, big ? .22 + rnd() * .16 : .035 + rnd() * .05], [0, 0, 0, rnd() * 100]]; });
+
+  /* render targets */
+  let W, H, ms, res, chain = [];
+  const target = (w, h) => { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return {t, f, w, h}; };
+  const drop = o => { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); };
+  let scale = Math.min(devicePixelRatio || 1, 2);
+  function size() {
+    const w = Math.max(2, Math.round(innerWidth * scale)), h = Math.max(2, Math.round(innerHeight * scale)); if (w === W && h === H) return;
+    W = cv.width = w; H = cv.height = h;
+    if (ms) { gl.deleteFramebuffer(ms.f); ms.r.forEach(r => gl.deleteRenderbuffer(r)); drop(res); chain.forEach(drop); }
+    const f = gl.createFramebuffer(), r = [gl.createRenderbuffer(), gl.createRenderbuffer()], n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].forEach(([fmt, at], i) => { gl.bindRenderbuffer(gl.RENDERBUFFER, r[i]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fmt, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r[i]); });
+    ms = {f, r}; res = target(W, H); chain = [];
+    for (let i = 1; i < 6; i++) chain.push(target(Math.max(1, W >> i), Math.max(1, H >> i)));
+  }
+
+  /* interaction */
+  let t = 0, clock = 0, yaw = 0, pitch = 0, zoom = 1, vy = 0, vp = 0, done = false, shown = 0;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, ptr = new Map(); let gap0 = 0;
+  if (calm) { t = END; $('again').textContent = 'Play the animation'; }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); gap0 = 0; });
+  cv.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap0 && done) zoom = clamp(zoom * gap0 / g, .2, 1.3); gap0 = g; }
+    else { const k = .006 * Math.sqrt(zoom); vy = -dx * k; vp = dy * k; yaw += vy; pitch += vp; }
+  });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); gap0 = 0; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (done) zoom = clamp(zoom * Math.exp(e.deltaY * .0012), .2, 1.3); }, {passive: false});
+  $('again').onclick = () => { t = 0; yaw = pitch = vy = vp = 0; zoom = 1; done = hold = false; $('end').classList.remove('on'); $('again').tabIndex = -1; $('title').classList.remove('off'); };
+  setInterval(() => { if (!done) return; shown = (shown + 1 + Math.floor(Math.random() * (LANGS.length - 2))) % LANGS.length; const p = $('phrase'), l = $('lang'); p.style.opacity = l.style.opacity = 0;
+    setTimeout(() => { p.textContent = LANGS[shown][1]; l.textContent = LANGS[shown][0]; p.style.opacity = l.style.opacity = 1; }, 420); }, 3200);
+  window.bloom = {seek(x) { t = x; hold = true; }, get t() { return t; }}; let hold = false;
+
+  const pass = (to, prog, u, src, add) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
+    if (add) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); prog.use(u); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+
+  let last = performance.now(), slow = 0, frames = 0;
+  function frame(now) {
+    const raw = (now - last) / 1000, dt = Math.min(.05, Math.max(0, raw)); last = now;
+    if (raw < .5 && ++frames > 30 && scale > 1) { slow = mix(slow, raw, .04); if (slow > .03) { scale = Math.max(1, scale - .35); slow = 0; frames = 0; } }
+    clock += dt * (calm ? .25 : 1); if (!hold && t < END) t = Math.min(END, t + dt);
+    size();
+    if (t > 3.5) $('title').classList.add('off');
+    if (t >= END && !done) { done = true; $('end').classList.add('on'); $('again').tabIndex = 0; }
+    if (!ptr.size) { yaw += vy; pitch += vp; vy *= .94; vp *= .94; if (!done) { yaw *= .95; pitch *= .95; } else if (!calm) yaw += dt * .05 * zoom; }
+
+    const k = path(t), az = k[1] + yaw + .025 * Math.sin(clock * .5), z = sst(1, .35, zoom);
+    let el = k[2] * Math.PI / 180 + .012 * Math.sin(clock * .7); const lim = clamp(el + pitch, -.5, 1.45); if (done) pitch = lim - el; el = lim;
+    const at = [mix(k[4], 0, z), mix(k[5], .3, z), mix(k[6], 0, z)], d = Math.exp(k[3]) * zoom, asp = W / H;
+    const eye = [at[0] + Math.sin(az) * Math.cos(el) * d, at[1] + Math.sin(el) * d, at[2] + Math.cos(az) * Math.cos(el) * d];
+    const [VP, f] = viewProj(eye, at, asp), form = sst(.35, 2.3, t), close = sst(6.5, 3, d);
+    const U = {uVP: VP, uEye: eye, uTime: clock, uOpen: sst(3, 10.4, t), uClose: sst(4, 2.6, d), uForm: sst(.9, 2.4, t), uRes: texN, uTex: 0, uAsp: asp, uH: H * f, uLook: [az, el]};
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); PR.sky.use(U); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST);
+    PR.petals.use(U); gl.bindVertexArray(pv); gl.drawElementsInstanced(gl.TRIANGLES, gi.length, gl.UNSIGNED_INT, 0, NP);
+    PR.green.use(U); gl.bindVertexArray(gv); gl.drawElements(gl.TRIANGLES, G.I.length, gl.UNSIGNED_INT, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    const draw = ([v, n], kind, fade) => { if (fade < .01) return; PR.points.use({...U, uForm: form, uKind: kind, uFade: fade}); gl.bindVertexArray(v); gl.drawArrays(gl.POINTS, 0, n); };
+    draw(dust, 0, (1 - close) * mix(mix(.6, .34, sst(4, 8, t)), .3, sst(2, .6, t))); draw(gdust, 1, 1 - close); draw(swirl, 2, sst(.8, 3, t) * (1 - close) * .9); draw(stars, 3, mix(1, .35, close));
+    gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+    let src = res; chain.forEach((c, i) => { pass(c, PR.down, {uTex: 0, uPx: [.5 / src.w, .5 / src.h], uCut: i ? 0 : 1}, src.t); src = c; });
+    for (let i = chain.length - 1; i > 0; i--) pass(chain[i - 1], PR.up, {uTex: 0, uPx: [1 / chain[i].w, 1 / chain[i].h], uAmt: .8}, chain[i].t, true);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, chain[0].t);
+    pass(null, PR.final, {uTex: 0, uGlow: 1, uAmt: mix(.42, .34, close), uTime: clock}, res.t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 500); });
+start().catch(e => { console.error(e); $('fail').style.display = 'grid'; $('title').classList.add('off'); $('sound').classList.add('off'); });
+}
+</script>
+</body>
+</html>
